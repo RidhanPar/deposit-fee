@@ -19,7 +19,8 @@ kept, what changed and why.
 
 ## Setup
 
-Python 3.10 to 3.14. No runtime dependencies beyond the standard library.
+Python 3.10 or later (tested on 3.10 and 3.14). No runtime dependencies beyond
+the standard library.
 
 ```powershell
 python -m venv .venv
@@ -61,18 +62,25 @@ An option on the command line always wins over `<base>`.
 | Code | Meaning |
 |---|---|
 | 0 | Success, output written |
-| 1 | Run failed. The reason and traceback are in the log. No reliable output |
+| 1 | Run failed. The log says `something went wrong`, followed by the reason. No reliable output |
 | 2 | Bad command-line options |
 
 The original always exited with 0, even on failure. Schedulers should now
 check the exit code.
 
-### Warnings
+### Log
 
-The log contains `WARNING` lines for rows that the original processed
-silently: a `closed` status that is still charged, an empty balance, an
-unrecognised opening date, unreadable rows, and ignored rows in `rates.csv`.
-They do not change the output. They are there so someone can check the data.
+Same format as the original: one line per message, `<date time> <message>`.
+Lines added by this version start with `WARNING: `. They flag rows the
+original handled silently: a `closed` status that is still charged, an empty
+balance, an unrecognised opening date, unreadable rows, ignored rows in
+`rates.csv`, and rows in other currencies. They do not change the output.
+
+### Encoding
+
+All files are read and written as `cp1252` (Windows Western European), which
+is what the original used on the operations team's Windows machines. If the
+account export is ever produced in UTF-8, this must change.
 
 ## Test
 
@@ -90,7 +98,7 @@ and the command line.
 From the repository root, with the `[dev]` extras installed:
 
 ```powershell
-pyinstaller --clean --noconfirm --distpath dist --workpath build packaging\deposit_fee.spec
+pyinstaller packaging\deposit_fee.spec
 ```
 
 This produces `dist\deposit-fee.exe`. Copy it into the base folder next to

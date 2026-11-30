@@ -7,7 +7,7 @@ name = "deposit-fee"
 version = "1.0.0"
 description = "Monthly deposit fee calculation from the daily account export"
 readme = "README.md"
-requires-python = ">=3.10,<3.15"
+requires-python = ">=3.10"
 dependencies = []  # standard library only
 
 [project.optional-dependencies]
