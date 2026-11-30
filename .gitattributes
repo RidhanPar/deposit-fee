@@ -1,0 +1,3 @@
+# Keep the legacy script and CSV files byte for byte (no line ending conversion).
+legacy/main.py -text
+*.csv -text
