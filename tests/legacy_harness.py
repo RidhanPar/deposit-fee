@@ -16,7 +16,6 @@ default argument. Reusing one module would leak rows between runs.
 
 import builtins
 import importlib.util
-import logging
 import os
 import shutil
 import uuid
@@ -26,6 +25,7 @@ from types import SimpleNamespace
 
 from deposit_fee.cli import run
 from deposit_fee.config import Settings
+from deposit_fee.fileio import RunLog
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 LEGACY_SCRIPT = REPO_ROOT / "legacy" / "main.py"
@@ -91,14 +91,20 @@ def run_legacy(input_dir, work_dir, now=FROZEN_NOW):
 
 
 def run_new(input_dir, work_dir, now=FROZEN_NOW):
-    """Run the new code on the same input. Returns (output_path, counts)."""
+    """Run the new code on the same input, with the same frozen clock.
+
+    Returns (output_path, counts).
+    """
+    def clock():
+        return now
+
     settings = Settings(
         input_dir=Path(input_dir),
         output_dir=Path(work_dir) / "new_output",
         log_file=Path(work_dir) / "new_log.txt",
         settle_seconds=0,
     )
-    result, output = run(settings, now, logging.getLogger("golden_master"))
+    result, output = run(settings, clock, RunLog(settings.log_file, clock=clock))
     counts = {"processed": result.processed, "skipped": result.skipped, "errors": result.errors}
     return output, counts
 

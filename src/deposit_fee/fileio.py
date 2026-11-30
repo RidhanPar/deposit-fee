@@ -1,22 +1,24 @@
-"""Reading input files, writing the output file, and logging.
+"""Reading input files, writing the output file, and the run log.
 
 Named fileio rather than io so it is never confused with the standard library.
-Files are opened the same way as the original (platform default encoding),
-so the bytes written match the original output.
+
+Every file uses cp1252, the encoding the original script got by default on the
+operations team's Windows machines. Stating it means the result no longer
+depends on the machine's settings. Newline handling is the same as the
+original: inputs and the log use Python's default, the output uses newline="".
 """
 
 import csv
-import logging
 import os
-import sys
+from datetime import datetime
 
+ENCODING = "cp1252"
 RATES_FILE = "rates.csv"
 OUTPUT_HEADER = ["account", "customer", "balance", "rate", "fee", "currency"]
-LOGGER_NAME = "deposit_fee"
 
 
 def read_csv(path):
-    with open(path) as f:
+    with open(path, encoding=ENCODING) as f:
         return list(csv.reader(f))
 
 
@@ -30,7 +32,7 @@ def write_output(rows, total, output_dir, now, currency):
     """Write fees_<timestamp>.csv and return its path."""
     output_dir.mkdir(parents=True, exist_ok=True)
     path = output_dir / f"fees_{now:%Y%m%d%H%M%S}.csv"
-    with open(path, "w", newline="") as f:
+    with open(path, "w", newline="", encoding=ENCODING) as f:
         w = csv.writer(f)
         w.writerow(OUTPUT_HEADER)
         w.writerows(rows)
@@ -39,22 +41,21 @@ def write_output(rows, total, output_dir, now, currency):
     return path
 
 
-def setup_logging(log_file):
-    """Log to the console and append to log_file, as the original did."""
-    log_file.parent.mkdir(parents=True, exist_ok=True)
-    logger = logging.getLogger(LOGGER_NAME)
-    logger.setLevel(logging.INFO)
-    logger.propagate = False
-    file_handler = logging.FileHandler(log_file, mode="a")
-    file_handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
-    console = logging.StreamHandler(sys.stdout)
-    console.setFormatter(logging.Formatter("%(levelname)s %(message)s"))
-    logger.addHandler(file_handler)
-    logger.addHandler(console)
-    return logger
+class RunLog:
+    """Print each message and append it to the log file, in the original format:
+    str(datetime.now()) + " " + message. Lines added by this version start
+    with "WARNING: " so they are easy to find and to filter out.
+    """
 
+    def __init__(self, path, clock=datetime.now):
+        self.path = path
+        self.clock = clock
+        path.parent.mkdir(parents=True, exist_ok=True)
 
-def close_logging(logger):
-    for handler in list(logger.handlers):
-        handler.close()
-        logger.removeHandler(handler)
+    def info(self, msg):
+        print(msg)
+        with open(self.path, "a", encoding=ENCODING) as f:
+            f.write(str(self.clock()) + " " + msg + "\n")
+
+    def warning(self, msg):
+        self.info("WARNING: " + msg)

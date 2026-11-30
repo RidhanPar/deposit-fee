@@ -5,12 +5,12 @@ Exit codes: 0 success, 1 the run failed (details in the log), 2 bad options.
 
 import argparse
 import time
+import traceback
 from datetime import datetime
 
 from deposit_fee.calculation import calculate_fees, parse_tiers, total_fees
 from deposit_fee.config import DEFAULT_SETTLE_SECONDS, HOME_ENV_VAR, build_settings
-from deposit_fee.fileio import (RATES_FILE, close_logging, find_account_files, read_csv,
-                                setup_logging, write_output)
+from deposit_fee.fileio import RATES_FILE, RunLog, find_account_files, read_csv, write_output
 
 
 def parse_args(argv=None):
@@ -28,44 +28,47 @@ def parse_args(argv=None):
     return parser.parse_args(argv)
 
 
-def run(settings, now, logger):
-    """Do one fee run. Returns (FeeRun, output path). Raises on failure."""
+def run(settings, clock, log):
+    """Do one fee run. Returns (FeeRun, output path). Raises on failure.
+
+    clock is a function returning the current time. It is read once at the
+    start for "today", and again at write time for the file name, as before.
+    """
+    today = clock().date()
     tiers, rejected = parse_tiers(read_csv(settings.input_dir / RATES_FILE))
     for row in rejected:
-        logger.warning("%s row %r ignored, not a valid tier", RATES_FILE, row)
+        log.warning(f"{RATES_FILE} row {row!r} ignored, not a valid tier")
     if not tiers:
-        logger.warning("%s has no valid tiers, every fee will be 0", RATES_FILE)
+        log.warning(f"{RATES_FILE} has no valid tiers, every fee will be 0")
 
     rows = []
     for path in find_account_files(settings.input_dir):
-        logger.info("processing %s", path.name)
+        log.info("processing " + path.name)
         time.sleep(settings.settle_seconds)  # kept from the original: "let the network share settle"
         rows.extend(read_csv(path)[1:])
 
-    result = calculate_fees(rows, tiers, now.date(), settings.currency)
+    result = calculate_fees(rows, tiers, today, settings.currency)
     for message in result.warnings:
-        logger.warning(message)
+        log.warning(message)
 
-    output = write_output(result.rows, total_fees(result.rows), settings.output_dir, now,
+    output = write_output(result.rows, total_fees(result.rows), settings.output_dir, clock(),
                           settings.currency)
-    logger.info("wrote %s", output.name)
-    logger.info("done. processed=%d skipped=%d errors=%d",
-                result.processed, result.skipped, result.errors)
-    if result.other_currency:
-        logger.info("not counted above: %d row(s) in other currencies ignored",
-                    result.other_currency)
+    log.info("wrote " + output.name)
     return result, output
 
 
 def main(argv=None):
     args = parse_args(argv)
     settings = build_settings(args.input_dir, args.output_dir, args.log_file, args.settle_seconds)
-    logger = setup_logging(settings.log_file)
+    log = RunLog(settings.log_file)
     try:
-        run(settings, datetime.now(), logger)
-        return 0
+        result, _ = run(settings, datetime.now, log)
     except Exception:
-        logger.exception("run failed")
+        # Same first line as the original, now followed by the reason.
+        log.info("something went wrong\n" + traceback.format_exc().rstrip())
         return 1
-    finally:
-        close_logging(logger)
+    log.info("done. processed=" + str(result.processed) + " skipped=" + str(result.skipped)
+             + " errors=" + str(result.errors))
+    if result.other_currency:
+        log.warning(f"{result.other_currency} row(s) in other currencies ignored, not in the counts above")
+    return 0

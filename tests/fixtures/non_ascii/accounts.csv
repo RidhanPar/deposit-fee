@@ -1,0 +1,6 @@
+account_no,customer,balance,status,opened,currency
+N01,Tallinna Sadam OÜ,1 250 000,ACTIVE,2019-03-14,EUR
+N02,Malmö Industri AB,"2.450.000,75",ACTIVE,14.02.2021,EUR
+N03,Žalgiris UAB,310000,ACTIVE,2019-03-14,EUR
+N04,Café Façade SARL – Øresund,5000000,ACTIVE,2019-03-14,EUR
+N05,Šiauliai Grudai €,120000,ACTIVE,2019-03-14,EUR
