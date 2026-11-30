@@ -1,11 +1,10 @@
 """Behaviour of the fee rules, including the awkward cases.
 
-Several tests pin behaviour that looks wrong. They are named "keeps_..." and
-DESIGN.md explains why the behaviour was kept. If the business decides to
-change one, the matching test is the one to update.
+Cases marked "kept" pin behaviour that looks wrong but was kept on purpose.
+DESIGN.md explains why. If the business changes a rule, that case is the one
+to update.
 """
 
-import math
 from datetime import date
 
 import pytest
@@ -21,8 +20,6 @@ def account(acct="A1", balance="1000000", status="ACTIVE", opened="2019-03-14", 
     return [acct, "Customer", balance, status, opened, ccy]
 
 
-# --- amounts --------------------------------------------------------------
-
 @pytest.mark.parametrize("raw, expected", [
     ("1 250 000", 1250000.0),
     ("2.450.000,75", 2450000.75),
@@ -30,15 +27,15 @@ def account(acct="A1", balance="1000000", status="ACTIVE", opened="2019-03-14", 
     ("150000,50", 150000.5),
     ("1 250 000,50", 1250000.5),
     (" 310000 ", 310000.0),
+    ("", 0),                 # int 0, so the output shows "0" as before
+    ("   ", 0),
+    ("1.250", 1.25),         # kept: a European reader means 1250
+    ("100_000", 100000.0),   # kept: Python's float() allows underscores
+    ("NaN", float("nan")),   # kept: makes the TOTAL nan
 ])
-def test_parse_balance_formats(raw, expected):
-    assert parse_balance(raw) == expected
-
-
-def test_empty_balance_is_int_zero():
-    # int, not float: the output shows "0", as the original did
-    assert parse_balance("") == 0 and type(parse_balance("")) is int
-    assert parse_balance("   ") == 0
+def test_parse_balance(raw, expected):
+    # repr() also checks int 0 versus float 0.0, and matches nan with nan
+    assert repr(parse_balance(raw)) == repr(expected)
 
 
 @pytest.mark.parametrize("raw", ["n/a", "abc", "1.250.000", "1,250,000"])
@@ -46,53 +43,6 @@ def test_unreadable_balance_raises(raw):
     with pytest.raises(ValueError):
         parse_balance(raw)
 
-
-def test_keeps_reading_dot_as_decimal_point():
-    # "1.250" in European notation means 1250. The original reads 1.25.
-    assert parse_balance("1.250") == 1.25
-
-
-def test_keeps_accepting_python_float_spellings():
-    assert parse_balance("100_000") == 100000.0
-    assert math.isnan(parse_balance("NaN"))
-
-
-# --- tiers ------------------------------------------------------------------
-
-@pytest.mark.parametrize("balance, rate", [
-    (99999.99, 0.0), (100000, 0.35), (100000.01, 0.35),
-    (999999.99, 0.35), (1000000, 0.55), (1000000.01, 0.55),
-    (4999999.99, 0.55), (5000000, 0.80), (50000000, 0.80),
-    (-1, 0.0),
-])
-def test_tier_boundaries_are_inclusive(balance, rate):
-    assert get_rate(balance, TIERS) == rate
-
-
-def test_no_tiers_means_rate_zero():
-    assert get_rate(1000000, []) == 0.0
-
-
-def test_parse_tiers_sorts_unsorted_rows():
-    rows = [["tier_min", "rate_pct"], ["5000000", "0.80"], ["0", "0.00"], ["100000", "0.35"]]
-    tiers, rejected = parse_tiers(rows)
-    assert tiers == [(0.0, 0.0), (100000.0, 0.35), (5000000.0, 0.80)]
-    assert rejected == []
-
-
-def test_parse_tiers_returns_bad_rows_instead_of_hiding_them():
-    rows = [["tier_min", "rate_pct"], ["0", "0.00"], ["abc", "0.10"], ["100000", "0,35"], [], ["200000"]]
-    tiers, rejected = parse_tiers(rows)
-    assert tiers == [(0.0, 0.0)]
-    assert rejected == [["abc", "0.10"], ["100000", "0,35"], [], ["200000"]]
-
-
-def test_parse_tiers_fails_on_empty_file():
-    with pytest.raises(ValueError):
-        parse_tiers([])
-
-
-# --- dates and the half fee ---------------------------------------------------
 
 @pytest.mark.parametrize("raw, expected", [
     ("2019-03-14", date(2019, 3, 14)),
@@ -106,96 +56,112 @@ def test_parse_opened(raw, expected):
     assert parse_opened(raw) == expected
 
 
-def test_half_fee_in_the_year_the_account_was_opened():
-    assert calculate_fee(1000000, 0.55, date(2026, 1, 1), TODAY) == 229.17
-    assert calculate_fee(1000000, 0.55, date(2025, 12, 31), TODAY) == 458.33
-
-
-def test_keeps_half_fee_tied_to_calendar_year_of_today():
-    # Same account, opened December 2025: half fee in 2025, full fee from 1 January.
-    opened = date(2025, 12, 1)
-    assert calculate_fee(1000000, 0.55, opened, date(2025, 12, 31)) == 229.17
-    assert calculate_fee(1000000, 0.55, opened, date(2026, 1, 1)) == 458.33
-
-
-def test_keeps_full_fee_when_date_unreadable():
-    assert calculate_fee(1000000, 0.55, None, TODAY) == 458.33
-
-
-# --- minimum fee ------------------------------------------------------------
-
-@pytest.mark.parametrize("balance, expected", [
-    (118800, 0),    # 0.99 -> 0
-    (119400, 0),    # 0.995 rounds to 0.99 in float -> 0
-    (119401, 1.0),  # 0.99501 rounds up to 1.00 -> kept
-    (120000, 1.0),  # exactly 1.00 -> kept
+@pytest.mark.parametrize("tiers, balance, rate", [
+    (TIERS, 99999.99, 0.0),
+    (TIERS, 100000, 0.35),
+    (TIERS, 100000.01, 0.35),
+    (TIERS, 999999.99, 0.35),
+    (TIERS, 1000000, 0.55),
+    (TIERS, 1000000.01, 0.55),
+    (TIERS, 4999999.99, 0.55),
+    (TIERS, 5000000, 0.80),
+    (TIERS, 50000000, 0.80),
+    (TIERS, -1, 0.0),
+    ([], 1000000, 0.0),
 ])
-def test_fees_below_one_become_zero(balance, expected):
-    assert calculate_fee(balance, 0.01, None, TODAY) == expected
+def test_get_rate_tier_boundaries(tiers, balance, rate):
+    assert get_rate(balance, tiers) == rate
 
 
-def test_minimum_fee_applies_after_halving():
-    assert calculate_fee(237600, 0.01, date(2026, 3, 1), TODAY) == 0
+@pytest.mark.parametrize("rows, tiers, rejected", [
+    pytest.param([["tier_min", "rate_pct"], ["5000000", "0.80"], ["0", "0.00"], ["100000", "0.35"]],
+                 [(0.0, 0.0), (100000.0, 0.35), (5000000.0, 0.80)], [], id="unsorted"),
+    pytest.param([["tier_min", "rate_pct"], ["0", "0.00"], ["abc", "0.10"], ["100000", "0,35"], [], ["200000"]],
+                 [(0.0, 0.0)], [["abc", "0.10"], ["100000", "0,35"], [], ["200000"]], id="bad-rows"),
+])
+def test_parse_tiers(rows, tiers, rejected):
+    assert parse_tiers(rows) == (tiers, rejected)
 
 
-# --- status, currency and row shape -----------------------------------------
+def test_parse_tiers_fails_on_empty_file():
+    with pytest.raises(ValueError):
+        parse_tiers([])
+
+
+@pytest.mark.parametrize("balance, rate, opened, today, fee", [
+    pytest.param(1000000, 0.55, date(2026, 1, 1), TODAY, 229.17, id="half-fee-opened-1-jan"),
+    pytest.param(1000000, 0.55, date(2025, 12, 31), TODAY, 458.33, id="full-fee-opened-last-year"),
+    pytest.param(1000000, 0.55, date(2025, 12, 1), date(2025, 12, 31), 229.17, id="kept-calendar-year-31-dec"),
+    pytest.param(1000000, 0.55, date(2025, 12, 1), date(2026, 1, 1), 458.33, id="kept-calendar-year-1-jan"),
+    pytest.param(1000000, 0.55, None, TODAY, 458.33, id="kept-full-fee-when-date-unreadable"),
+    pytest.param(118800, 0.01, None, TODAY, 0, id="min-fee-0.99-becomes-0"),
+    pytest.param(119400, 0.01, None, TODAY, 0, id="min-fee-0.995-rounds-down-to-0"),
+    pytest.param(119401, 0.01, None, TODAY, 1.0, id="min-fee-0.99501-rounds-up-to-1"),
+    pytest.param(120000, 0.01, None, TODAY, 1.0, id="min-fee-exactly-1-kept"),
+    pytest.param(237600, 0.01, date(2026, 3, 1), TODAY, 0, id="min-fee-applies-after-halving"),
+])
+def test_calculate_fee(balance, rate, opened, today, fee):
+    assert repr(calculate_fee(balance, rate, opened, today)) == repr(fee)
+
 
 @pytest.mark.parametrize("status, charged", [
     ("ACTIVE", True),
     ("CLOSED", False),
-    ("closed", True),   # kept: only exact "CLOSED" is skipped
+    ("closed", True),    # kept: only exact "CLOSED" is skipped
     ("Blocked", False),
     ("BLOCKED", False),
     (" BLOCKED", True),  # kept: status is not trimmed
 ])
 def test_status_rules(status, charged):
     run = calculate_fees([account(status=status)], TIERS, TODAY)
-    assert (run.processed == 1) == charged
-    assert run.skipped == (0 if charged else 1)
+    assert (run.processed, run.skipped) == ((1, 0) if charged else (0, 1))
 
 
-def test_lowercase_closed_is_charged_but_warned():
-    run = calculate_fees([account(acct="X1", status="closed")], TIERS, TODAY)
-    assert run.rows[0][4] == 458.33
-    assert any("X1" in w and "closed" in w for w in run.warnings)
-
-
-@pytest.mark.parametrize("ccy, charged", [("EUR", True), (" EUR ", True), ("SEK", False), ("eur", False)])
-def test_currency_rules(ccy, charged):
+@pytest.mark.parametrize("ccy, processed, other_currency", [
+    ("EUR", 1, 0),
+    (" EUR ", 1, 0),  # accepted, and written to the output as received
+    ("SEK", 0, 1),    # kept: not in processed, skipped or errors
+    ("eur", 0, 1),
+])
+def test_currency_rules(ccy, processed, other_currency):
     run = calculate_fees([account(ccy=ccy)], TIERS, TODAY)
-    assert run.processed == (1 if charged else 0)
+    assert (run.processed, run.skipped, run.errors, run.other_currency) == (processed, 0, 0, other_currency)
+    if processed:
+        assert run.rows[0][5] == ccy
 
 
-def test_other_currency_rows_are_not_in_the_original_counts():
-    run = calculate_fees([account(ccy="SEK")], TIERS, TODAY)
-    assert (run.processed, run.skipped, run.errors) == (0, 0, 0)
-    assert run.other_currency == 1
+@pytest.mark.parametrize("rows, errors, written", [
+    pytest.param([["A1", "Short", "50000", "ACTIVE"]], 1, [], id="short-row"),
+    pytest.param([[]], 1, [], id="blank-line"),
+    pytest.param([account() + ["extra"]], 0, [["A1", "Customer", 1000000.0, 0.55, 458.33, "EUR"]],
+                 id="extra-column-ignored"),
+    pytest.param([account(balance="n/a")], 1, [], id="unreadable-balance"),
+    pytest.param([account(balance="")], 0, [["A1", "Customer", 0, 0.0, 0, "EUR"]],
+                 id="kept-empty-balance-written-as-0"),
+])
+def test_row_shapes_and_counts(rows, errors, written):
+    run = calculate_fees(rows, TIERS, TODAY)
+    assert (run.processed, run.errors) == (len(written), errors)
+    assert repr(run.rows) == repr(written)
 
 
-def test_currency_written_as_received():
-    run = calculate_fees([account(ccy=" EUR ")], TIERS, TODAY)
-    assert run.rows[0][5] == " EUR "
+@pytest.mark.parametrize("row, text", [
+    (account(acct="X1", status="closed"), "status 'closed' is not treated as CLOSED, fee charged"),
+    (account(acct="X1", balance=""), "empty balance treated as 0"),
+    (account(acct="X1", opened="not available"), "opening date 'not available' not recognised"),
+    (account(acct="X1", balance="n/a"), "balance 'n/a' not readable"),
+    (["X1", "Short"], "has 2 column(s), counted as error"),
+])
+def test_suspicious_rows_produce_a_warning(row, text):
+    run = calculate_fees([row], TIERS, TODAY)
+    assert len(run.warnings) == 1
+    assert "X1" in run.warnings[0] and text in run.warnings[0]
 
 
-def test_short_and_blank_rows_are_errors():
-    run = calculate_fees([["A1", "Short", "50000", "ACTIVE"], [], account()], TIERS, TODAY)
-    assert (run.processed, run.errors) == (1, 2)
-    assert len(run.warnings) == 2
-
-
-def test_empty_balance_row_is_still_written():
-    run = calculate_fees([account(balance="")], TIERS, TODAY)
-    assert run.rows == [["A1", "Customer", 0, 0.0, 0, "EUR"]]
-    assert run.processed == 1
-
-
-def test_no_rows():
-    run = calculate_fees([], TIERS, TODAY)
-    assert run.rows == [] and total_fees(run.rows) == 0
-
-
-# --- total ------------------------------------------------------------------
-
-def test_total_sums_rounded_fees_then_rounds_again():
-    rows = [["a", "", 0, 0, 0.1, "EUR"], ["b", "", 0, 0, 0.2, "EUR"]]
-    assert total_fees(rows) == 0.3  # 0.1 + 0.2 is 0.30000000000000004 before rounding
+@pytest.mark.parametrize("fees, total", [
+    pytest.param([], 0, id="no-rows-int-zero"),
+    pytest.param([0.1, 0.2], 0.3, id="sum-of-rounded-fees-rounded-again"),
+])
+def test_total_fees(fees, total):
+    rows = [["a", "", 0, 0, fee, "EUR"] for fee in fees]
+    assert repr(total_fees(rows)) == repr(total)
