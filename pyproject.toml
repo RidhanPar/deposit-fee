@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "deposit-fee"
+version = "1.0.0"
+description = "Monthly deposit fee calculation from the daily account export"
+readme = "README.md"
+requires-python = ">=3.10,<3.15"
+dependencies = []  # standard library only
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8,<10",
+    "pyinstaller>=6.16,<7",
+]
+
+[project.scripts]
+deposit-fee = "deposit_fee.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "tests"]
