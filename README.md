@@ -1,0 +1,97 @@
+# deposit-fee
+
+Calculates monthly deposit fees from the daily account export and writes
+`fees_<timestamp>.csv` with one row per charged account and a TOTAL row.
+
+The output is the same as the original script's. `legacy/main.py` is that
+original, kept unchanged for comparison only. See `DESIGN.md` for what was
+kept, what changed and why.
+
+## Folder layout at run time
+
+```
+<base folder>\
+  input\rates.csv        fee tiers
+  input\*.csv            account exports (every .csv except rates.csv)
+  output\                fees_YYYYMMDDHHMMSS.csv is written here
+  log.txt                appended to on every run
+```
+
+## Setup
+
+Python 3.10 to 3.14. No runtime dependencies beyond the standard library.
+
+```powershell
+python -m venv .venv
+.venv\Scripts\activate
+pip install -e ".[dev]"
+```
+
+`[dev]` adds pytest and PyInstaller. Running the program needs neither.
+
+## Run
+
+```powershell
+python -m deposit_fee
+```
+
+Or, with explicit locations:
+
+```powershell
+python -m deposit_fee --input-dir D:\fees\input --output-dir D:\fees\output --log-file D:\fees\log.txt
+```
+
+| Option | Default |
+|---|---|
+| `--input-dir` | `<base>\input` |
+| `--output-dir` | `<base>\output` |
+| `--log-file` | `<base>\log.txt` |
+| `--settle-seconds` | `2` (pause before reading each account file, kept from the original) |
+
+`<base>` is decided in this order:
+
+1. the `DEPOSIT_FEE_HOME` environment variable, if set
+2. the folder holding `deposit-fee.exe`, when running the built exe
+3. the current folder
+
+An option on the command line always wins over `<base>`.
+
+### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success, output written |
+| 1 | Run failed. The reason and traceback are in the log. No reliable output |
+| 2 | Bad command-line options |
+
+The original always exited with 0, even on failure. Schedulers should now
+check the exit code.
+
+### Warnings
+
+The log contains `WARNING` lines for rows that the original processed
+silently: a `closed` status that is still charged, an empty balance, an
+unrecognised opening date, unreadable rows, and ignored rows in `rates.csv`.
+They do not change the output. They are there so someone can check the data.
+
+## Test
+
+```powershell
+python -m pytest
+```
+
+`tests/test_golden_master.py` runs the original script and the new code on
+the provided input and on every folder in `tests/fixtures/`, and checks the
+output files are identical byte for byte. The other tests cover the fee rules
+and the command line.
+
+## Build the Windows exe
+
+From the repository root, with the `[dev]` extras installed:
+
+```powershell
+pyinstaller --clean --noconfirm --distpath dist --workpath build packaging\deposit_fee.spec
+```
+
+This produces `dist\deposit-fee.exe`. Copy it into the base folder next to
+`input\`, or set `DEPOSIT_FEE_HOME`. `build\` and `dist\` are not committed.
