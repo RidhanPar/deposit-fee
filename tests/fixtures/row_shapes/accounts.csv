@@ -1,0 +1,7 @@
+account_no,customer,balance,status,opened,currency
+D01,Normal row,1000000,ACTIVE,2019-03-14,EUR
+D02,Short Row AB,50000,ACTIVE
+
+D03,Extra column,1000000,ACTIVE,2019-03-14,EUR,unexpected
+D04
+D05,Last row,200000,ACTIVE,2019-03-14,EUR

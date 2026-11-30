@@ -1,0 +1,14 @@
+account_no,customer,balance,status,opened,currency
+A01,Space thousands,1 250 000,ACTIVE,2019-03-14,EUR
+A02,Euro format,"2.450.000,75",ACTIVE,2019-03-14,EUR
+A03,Comma decimal,"150000,50",ACTIVE,2019-03-14,EUR
+A04,Plain decimal,99999.99,ACTIVE,2019-03-14,EUR
+A05,Empty balance,,ACTIVE,2019-03-14,EUR
+A06,Whitespace balance,   ,ACTIVE,2019-03-14,EUR
+A07,Garbage balance,n/a,ACTIVE,2019-03-14,EUR
+A08,Dot thousands,1.250.000,ACTIVE,2019-03-14,EUR
+A09,Comma thousands,"1,250,000",ACTIVE,2019-03-14,EUR
+A10,Ambiguous dot,1.250,ACTIVE,2019-03-14,EUR
+A11,Negative,-250000,ACTIVE,2019-03-14,EUR
+A12,Spaces and comma,"1 250 000,50",ACTIVE,2019-03-14,EUR
+A13,Underscore,100_000,ACTIVE,2019-03-14,EUR

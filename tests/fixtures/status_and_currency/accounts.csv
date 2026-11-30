@@ -1,0 +1,12 @@
+account_no,customer,balance,status,opened,currency
+C01,Active,1000000,ACTIVE,2019-03-14,EUR
+C02,Closed upper,1000000,CLOSED,2019-03-14,EUR
+C03,Closed lower,1000000,closed,2019-03-14,EUR
+C04,Closed title,1000000,Closed,2019-03-14,EUR
+C05,Blocked title,1000000,Blocked,2019-03-14,EUR
+C06,Blocked upper,1000000,BLOCKED,2019-03-14,EUR
+C07,Blocked padded,1000000, BLOCKED,2019-03-14,EUR
+C08,Swedish krona,1000000,ACTIVE,2019-03-14,SEK
+C09,Euro padded,1000000,ACTIVE,2019-03-14, EUR 
+C10,Euro lower,1000000,ACTIVE,2019-03-14,eur
+C11,Currency empty,1000000,ACTIVE,2019-03-14,

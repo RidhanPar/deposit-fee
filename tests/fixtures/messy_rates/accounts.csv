@@ -1,0 +1,5 @@
+account_no,customer,balance,status,opened,currency
+G01,Below 100k,99999.99,ACTIVE,2019-03-14,EUR
+G02,In dropped 100k tier,500000,ACTIVE,2019-03-14,EUR
+G03,In 1m tier,1000000,ACTIVE,2019-03-14,EUR
+G04,In 5m tier,6000000,ACTIVE,2019-03-14,EUR
