@@ -81,7 +81,7 @@ python -m pytest
 ```
 
 `tests/test_golden_master.py` runs the original script and the new code on
-the provided input and on every folder in `tests/fixtures/`, and checks the
+the provided input and on the fixture folders in `tests/fixtures/`, and checks the
 output files are identical byte for byte. The other tests cover the fee rules
 and the command line.
 
