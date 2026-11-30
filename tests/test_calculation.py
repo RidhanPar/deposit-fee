@@ -180,6 +180,7 @@ def test_currency_written_as_received():
 def test_short_and_blank_rows_are_errors():
     run = calculate_fees([["A1", "Short", "50000", "ACTIVE"], [], account()], TIERS, TODAY)
     assert (run.processed, run.errors) == (1, 2)
+    assert len(run.warnings) == 2
 
 
 def test_empty_balance_row_is_still_written():

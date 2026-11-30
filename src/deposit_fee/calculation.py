@@ -103,6 +103,7 @@ def calculate_fees(rows, tiers, today, currency="EUR"):
     for row in rows:
         if len(row) < ACCOUNT_COLUMNS:
             run.errors += 1
+            run.warnings.append(f"row {row!r} has {len(row)} column(s), counted as error")
             continue
         acct, cust, bal_raw, status, opened_raw, ccy = row[:ACCOUNT_COLUMNS]
 
