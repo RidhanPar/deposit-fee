@@ -14,6 +14,8 @@ dependencies = []  # standard library only
 dev = [
     "pytest>=8,<10",
     "pyinstaller>=6.16,<7",
+    "mypy>=1.10",
+    "ruff>=0.5",
 ]
 
 [project.scripts]
@@ -25,3 +27,18 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src", "tests"]
+
+[tool.mypy]
+strict = true
+files = ["src"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+extend-exclude = ["legacy"]  # the original script stays byte for byte
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["deposit_fee", "legacy_harness"]

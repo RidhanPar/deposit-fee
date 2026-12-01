@@ -9,8 +9,15 @@ from datetime import date
 
 import pytest
 
-from deposit_fee.calculation import (calculate_fee, calculate_fees, get_rate, parse_balance,
-                                     parse_opened, parse_tiers, total_fees)
+from deposit_fee.calculation import (
+    calculate_fee,
+    calculate_fees,
+    get_rate,
+    parse_balance,
+    parse_opened,
+    parse_tiers,
+    total_fees,
+)
 
 TODAY = date(2026, 6, 15)
 TIERS = [(0.0, 0.0), (100000.0, 0.35), (1000000.0, 0.55), (5000000.0, 0.80)]

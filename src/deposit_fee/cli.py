@@ -6,14 +6,20 @@ Exit codes: 0 success, 1 the run failed (details in the log), 2 bad options.
 import argparse
 import time
 import traceback
+from collections.abc import Callable, Sequence
 from datetime import datetime
+from pathlib import Path
 
-from deposit_fee.calculation import calculate_fees, parse_tiers, total_fees
-from deposit_fee.config import DEFAULT_SETTLE_SECONDS, HOME_ENV_VAR, build_settings
+from deposit_fee.calculation import FeeRun, calculate_fees, parse_tiers, total_fees
+from deposit_fee.config import DEFAULT_SETTLE_SECONDS, HOME_ENV_VAR, Settings, build_settings
 from deposit_fee.fileio import RATES_FILE, RunLog, find_account_files, read_csv, write_output
 
 
-def parse_args(argv=None):
+def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
+    """Read the command-line options.
+
+    Example: ["--input-dir", "D:/fees/input", "--settle-seconds", "0"].
+    """
     parser = argparse.ArgumentParser(
         prog="deposit-fee",
         description="Calculate monthly deposit fees from the daily account export.",
@@ -28,8 +34,8 @@ def parse_args(argv=None):
     return parser.parse_args(argv)
 
 
-def run(settings, clock, log):
-    """Do one fee run. Returns (FeeRun, output path). Raises on failure.
+def run(settings: Settings, clock: Callable[[], datetime], log: RunLog) -> tuple[FeeRun, Path]:
+    """Do one fee run and return the result and the output path. Raises on failure.
 
     clock is a function returning the current time. It is read once at the
     start for "today", and again at write time for the file name, as before.
@@ -41,7 +47,7 @@ def run(settings, clock, log):
     if not tiers:
         log.warning(f"{RATES_FILE} has no valid tiers, every fee will be 0")
 
-    rows = []
+    rows: list[list[str]] = []
     for path in find_account_files(settings.input_dir):
         log.info("processing " + path.name)
         time.sleep(settings.settle_seconds)  # kept from the original: "let the network share settle"
@@ -57,7 +63,8 @@ def run(settings, clock, log):
     return result, output
 
 
-def main(argv=None):
+def main(argv: Sequence[str] | None = None) -> int:
+    """Run from the command line and return the exit code: 0 success, 1 failed, 2 bad options."""
     args = parse_args(argv)
     settings = build_settings(args.input_dir, args.output_dir, args.log_file, args.settle_seconds)
     log = RunLog(settings.log_file)

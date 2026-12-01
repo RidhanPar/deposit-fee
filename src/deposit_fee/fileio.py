@@ -10,26 +10,35 @@ original: inputs and the log use Python's default, the output uses newline="".
 
 import csv
 import os
+from collections.abc import Callable, Sequence
 from datetime import datetime
+from pathlib import Path
+
+from deposit_fee.calculation import OutputRow
 
 ENCODING = "cp1252"
 RATES_FILE = "rates.csv"
 OUTPUT_HEADER = ["account", "customer", "balance", "rate", "fee", "currency"]
 
 
-def read_csv(path):
+def read_csv(path: Path) -> list[list[str]]:
+    """Read every row of a CSV file as lists of strings, header included."""
     with open(path, encoding=ENCODING) as f:
         return list(csv.reader(f))
 
 
-def find_account_files(input_dir):
+def find_account_files(input_dir: Path) -> list[Path]:
     """Every .csv in the input folder except rates.csv, in directory order."""
     return [input_dir / name for name in os.listdir(input_dir)
             if name.endswith(".csv") and name != RATES_FILE]
 
 
-def write_output(rows, total, output_dir, now, currency):
-    """Write fees_<timestamp>.csv and return its path."""
+def write_output(rows: Sequence[OutputRow], total: float, output_dir: Path, now: datetime,
+                 currency: str) -> Path:
+    """Write fees_<timestamp>.csv (header, rows, blank line, TOTAL) and return its path.
+
+    Example: a run at 07:30:00 on 15 June 2026 writes fees_20260615073000.csv.
+    """
     output_dir.mkdir(parents=True, exist_ok=True)
     path = output_dir / f"fees_{now:%Y%m%d%H%M%S}.csv"
     with open(path, "w", newline="", encoding=ENCODING) as f:
@@ -47,15 +56,20 @@ class RunLog:
     with "WARNING: " so they are easy to find and to filter out.
     """
 
-    def __init__(self, path, clock=datetime.now):
+    def __init__(self, path: Path, clock: Callable[[], datetime] = datetime.now) -> None:
         self.path = path
         self.clock = clock
         path.parent.mkdir(parents=True, exist_ok=True)
 
-    def info(self, msg):
+    def info(self, msg: str) -> None:
+        """Print msg and append "<date time> msg" to the log.
+
+        Example: "2026-06-15 07:30:00 processing accounts.csv".
+        """
         print(msg)
         with open(self.path, "a", encoding=ENCODING) as f:
             f.write(str(self.clock()) + " " + msg + "\n")
 
-    def warning(self, msg):
+    def warning(self, msg: str) -> None:
+        """Log msg with "WARNING: " in front."""
         self.info("WARNING: " + msg)

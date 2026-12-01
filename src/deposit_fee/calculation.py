@@ -5,15 +5,26 @@ including behaviour that looks wrong. DESIGN.md lists those cases.
 Money stays as float on purpose, so results match the original to the cent.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime
+from typing import cast
 
 ACCOUNT_COLUMNS = 6
 DATE_FORMATS = ("%Y-%m-%d", "%d.%m.%Y")
 
+Tier = tuple[float, float]  # (tier_min, rate_pct)
+OutputRow = list[str | float]  # [account, customer, balance, rate, fee, currency]
 
-def parse_amount(s):
-    """Read a formatted amount such as "1 250 000" or "2.450.000,75"."""
+
+def parse_amount(s: str) -> float:
+    """Read a formatted amount with spaces, dots or commas.
+
+    >>> parse_amount("2.450.000,75")
+    2450000.75
+    >>> parse_amount("")
+    0
+    """
     s = s.strip().replace(" ", "")
     if s == "":
         return 0  # int on purpose: the output then shows "0", as before
@@ -24,10 +35,15 @@ def parse_amount(s):
     return float(s)
 
 
-def parse_balance(raw):
+def parse_balance(raw: str) -> float:
     """Read a balance the way the original did. Raises ValueError if unreadable.
 
     The quick path runs first, so "1.250" becomes 1.25, not 1250.
+
+    >>> parse_balance("1 250 000")
+    1250000.0
+    >>> parse_balance("1.250")
+    1.25
     """
     try:
         return float(raw.replace(",", "."))
@@ -35,8 +51,14 @@ def parse_balance(raw):
         return parse_amount(raw)
 
 
-def parse_opened(raw):
-    """Return the opening date, or None if it is in neither known format."""
+def parse_opened(raw: str) -> date | None:
+    """Return the opening date, or None if it is in neither known format.
+
+    >>> parse_opened("14.02.2021")
+    datetime.date(2021, 2, 14)
+    >>> parse_opened("not available") is None
+    True
+    """
     for fmt in DATE_FORMATS:
         try:
             return datetime.strptime(raw.strip(), fmt).date()
@@ -45,16 +67,18 @@ def parse_opened(raw):
     return None
 
 
-def parse_tiers(rows):
-    """Turn rates.csv rows (header first) into sorted (tier_min, rate_pct) pairs.
+def parse_tiers(rows: Sequence[Sequence[str]]) -> tuple[list[Tier], list[Sequence[str]]]:
+    """Turn rates.csv rows (header first) into sorted tiers, plus the rows that could not be read.
 
-    Rows that cannot be read are returned separately instead of being lost,
-    so the caller can log them. They are still left out, as before.
+    Unreadable rows are still left out, as before, but returned so they can be logged.
+
+    >>> parse_tiers([["tier_min", "rate_pct"], ["100000", "0.35"], ["0", "0.00"], ["abc", "1"]])
+    ([(0.0, 0.0), (100000.0, 0.35)], [['abc', '1']])
     """
     if not rows:
         raise ValueError("rates file is empty")
-    tiers = []
-    rejected = []
+    tiers: list[Tier] = []
+    rejected: list[Sequence[str]] = []
     for row in rows[1:]:
         try:
             tiers.append((float(row[0]), float(row[1])))
@@ -64,8 +88,12 @@ def parse_tiers(rows):
     return tiers, rejected
 
 
-def get_rate(balance, tiers):
-    """Rate of the highest tier whose minimum the balance reaches (>=)."""
+def get_rate(balance: float, tiers: Sequence[Tier]) -> float:
+    """Rate of the highest tier whose minimum the balance reaches (>=).
+
+    >>> get_rate(100000, [(0.0, 0.0), (100000.0, 0.35)])
+    0.35
+    """
     r = 0.0
     for t in tiers:
         if balance >= t[0]:
@@ -73,10 +101,13 @@ def get_rate(balance, tiers):
     return r
 
 
-def calculate_fee(balance, rate, opened, today):
-    """Monthly fee. Half fee in the calendar year the account was opened.
+def calculate_fee(balance: float, rate: float, opened: date | None, today: date) -> float:
+    """Monthly fee: half in the calendar year of opening, and 0 if under 1 after rounding.
 
-    Fees below 1 after rounding become 0 (a minimum fee rule).
+    >>> calculate_fee(1000000, 0.55, None, date(2026, 6, 15))
+    458.33
+    >>> calculate_fee(1000000, 0.55, date(2026, 1, 1), date(2026, 6, 15))
+    229.17
     """
     fee = balance * rate / 100 / 12
     if opened is not None and opened.year == today.year:
@@ -89,16 +120,19 @@ def calculate_fee(balance, rate, opened, today):
 
 @dataclass
 class FeeRun:
-    rows: list = field(default_factory=list)
+    """The result of applying the fee rules: output rows, counts and warnings."""
+
+    rows: list[OutputRow] = field(default_factory=list)
     processed: int = 0
     skipped: int = 0
     errors: int = 0
     other_currency: int = 0  # not part of the original counts
-    warnings: list = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
 
 
-def calculate_fees(rows, tiers, today, currency="EUR"):
-    """Apply the fee rules to account rows (headers already removed)."""
+def calculate_fees(rows: Sequence[Sequence[str]], tiers: Sequence[Tier], today: date,
+                   currency: str = "EUR") -> FeeRun:
+    """Apply the fee rules to account rows (headers already removed), in the original order."""
     run = FeeRun()
     for row in rows:
         if len(row) < ACCOUNT_COLUMNS:
@@ -136,9 +170,13 @@ def calculate_fees(rows, tiers, today, currency="EUR"):
     return run
 
 
-def total_fees(rows):
-    """Sum of the already rounded fees, rounded again, as before."""
-    total = 0
+def total_fees(rows: Sequence[OutputRow]) -> float:
+    """Sum of the already rounded fees, rounded again, as before.
+
+    >>> total_fees([["A1", "x", 0, 0.0, 0.1, "EUR"], ["A2", "x", 0, 0.0, 0.2, "EUR"]])
+    0.3
+    """
+    total: float = 0
     for r in rows:
-        total = total + r[4]
+        total = total + cast(float, r[4])  # column 4 is always the fee
     return round(total, 2)

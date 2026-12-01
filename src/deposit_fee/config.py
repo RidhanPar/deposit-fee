@@ -10,6 +10,7 @@ The base folder has the same layout as the original: input/, output/, log.txt.
 
 import os
 import sys
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -19,6 +20,8 @@ DEFAULT_SETTLE_SECONDS = 2.0
 
 @dataclass(frozen=True)
 class Settings:
+    """Everything a run needs to know that is not in the input files."""
+
     input_dir: Path
     output_dir: Path
     log_file: Path
@@ -26,7 +29,11 @@ class Settings:
     settle_seconds: float = DEFAULT_SETTLE_SECONDS
 
 
-def base_dir(env=None):
+def base_dir(env: Mapping[str, str] | None = None) -> Path:
+    """The base folder: DEPOSIT_FEE_HOME, else the exe's folder, else the current folder.
+
+    Example: with DEPOSIT_FEE_HOME=D:/fees, input is read from D:/fees/input.
+    """
     env = os.environ if env is None else env
     if env.get(HOME_ENV_VAR):
         return Path(env[HOME_ENV_VAR])
@@ -35,8 +42,10 @@ def base_dir(env=None):
     return Path.cwd()
 
 
-def build_settings(input_dir=None, output_dir=None, log_file=None,
-                   settle_seconds=DEFAULT_SETTLE_SECONDS, env=None):
+def build_settings(input_dir: str | None = None, output_dir: str | None = None,
+                   log_file: str | None = None, settle_seconds: float = DEFAULT_SETTLE_SECONDS,
+                   env: Mapping[str, str] | None = None) -> Settings:
+    """Build Settings: each option given wins, otherwise <base>/input, <base>/output, <base>/log.txt."""
     base = base_dir(env)
     return Settings(
         input_dir=Path(input_dir) if input_dir else base / "input",
