@@ -71,19 +71,22 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Run from the command line and return the exit code: 0 success, 1 failed, 2 bad options."""
     args = parse_args(argv)
     settings = build_settings(args.input_dir, args.output_dir, args.log_file, args.settle_seconds)
-    log = RunLog(settings.log_file)
+    log = RunLog(settings.log_file)  # opened once for the whole run
     try:
-        result, _ = run(settings, datetime.now, log)
-    except DepositFeeError as error:
-        # Same first line as the original, then the plain-English reason, then the details.
-        log.info("something went wrong\n" + str(error) + "\n" + traceback.format_exc().rstrip())
-        return 1
-    except Exception:
-        # Same first line as the original, now followed by the details.
-        log.info("something went wrong\n" + traceback.format_exc().rstrip())
-        return 1
-    log.info("done. processed=" + str(result.processed) + " skipped=" + str(result.skipped)
-             + " errors=" + str(result.errors))
-    if result.other_currency:
-        log.warning(f"{result.other_currency} row(s) in other currencies ignored, not in the counts above")
-    return 0
+        try:
+            result, _ = run(settings, datetime.now, log)
+        except DepositFeeError as error:
+            # Same first line as the original, then the plain-English reason, then the details.
+            log.info("something went wrong\n" + str(error) + "\n" + traceback.format_exc().rstrip())
+            return 1
+        except Exception:
+            # Same first line as the original, now followed by the details.
+            log.info("something went wrong\n" + traceback.format_exc().rstrip())
+            return 1
+        log.info("done. processed=" + str(result.processed) + " skipped=" + str(result.skipped)
+                 + " errors=" + str(result.errors))
+        if result.other_currency:
+            log.warning(f"{result.other_currency} row(s) in other currencies ignored, not in the counts above")
+        return 0
+    finally:
+        log.close()  # also on failure

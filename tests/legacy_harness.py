@@ -104,7 +104,8 @@ def run_new(input_dir, work_dir, now=FROZEN_NOW):
         log_file=Path(work_dir) / "new_log.txt",
         settle_seconds=0,
     )
-    result, output = run(settings, clock, RunLog(settings.log_file, clock=clock))
+    with RunLog(settings.log_file, clock=clock) as log:
+        result, output = run(settings, clock, log)
     counts = {"processed": result.processed, "skipped": result.skipped, "errors": result.errors}
     return output, counts
 

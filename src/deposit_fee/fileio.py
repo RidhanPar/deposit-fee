@@ -74,12 +74,17 @@ class RunLog:
     """Print each message and append it to the log file, in the original format:
     str(datetime.now()) + " " + message. Lines added by this version start
     with "WARNING: " so they are easy to find and to filter out.
+
+    The file is opened once, when the RunLog is created, and must be closed
+    with close() (or by using it in a with block). It is line buffered, so
+    each line reaches the file as soon as it is written, even if the run crashes.
     """
 
     def __init__(self, path: Path, clock: Callable[[], datetime] = datetime.now) -> None:
         self.path = path
         self.clock = clock
         path.parent.mkdir(parents=True, exist_ok=True)
+        self._file = open(path, "a", encoding=ENCODING, buffering=1)
 
     def info(self, msg: str) -> None:
         """Print msg and append "<date time> msg" to the log.
@@ -87,9 +92,18 @@ class RunLog:
         Example: "2026-06-15 07:30:00 processing accounts.csv".
         """
         print(msg)
-        with open(self.path, "a", encoding=ENCODING) as f:
-            f.write(str(self.clock()) + " " + msg + "\n")
+        self._file.write(str(self.clock()) + " " + msg + "\n")
 
     def warning(self, msg: str) -> None:
         """Log msg with "WARNING: " in front."""
         self.info("WARNING: " + msg)
+
+    def close(self) -> None:
+        """Close the log file."""
+        self._file.close()
+
+    def __enter__(self) -> "RunLog":
+        return self
+
+    def __exit__(self, *exc_info: object) -> None:
+        self.close()

@@ -67,7 +67,8 @@ def test_file_name_time_is_taken_at_write_time(tmp_path):
     shutil.copytree(REPO_ROOT / "input", tmp_path / "input")
     times = iter([datetime(2026, 6, 15, 7, 0, 0), datetime(2026, 6, 15, 7, 0, 2)])
     settings = Settings(tmp_path / "input", tmp_path / "output", tmp_path / "log.txt", settle_seconds=0)
-    _, output = run(settings, lambda: next(times), RunLog(settings.log_file))
+    with RunLog(settings.log_file) as log:
+        _, output = run(settings, lambda: next(times), log)
     assert output.name == "fees_20260615070002.csv"
 
 
