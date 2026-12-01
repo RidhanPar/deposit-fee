@@ -22,7 +22,7 @@ sample input, are listed in [OWNER_DECISIONS.md](OWNER_DECISIONS.md).
 
 ## Setup
 
-Python 3.10 or later (tested on 3.10 and 3.14). No runtime dependencies beyond
+Python 3.10 or later (tested on Python 3.10 to 3.15). No runtime dependencies beyond
 the standard library.
 
 ```powershell

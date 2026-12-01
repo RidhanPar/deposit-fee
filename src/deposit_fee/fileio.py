@@ -99,7 +99,6 @@ class RunLog:
         self.info("WARNING: " + msg)
 
     def close(self) -> None:
-        """Close the log file."""
         self._file.close()
 
     def __enter__(self) -> "RunLog":

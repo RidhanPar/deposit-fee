@@ -4,7 +4,7 @@
 
 `src/deposit_fee/` has five small modules: `calculation.py` (pure fee rules, today passed in), `fileio.py` (CSV files and the log), `config.py` (paths), `cli.py` (options, exit codes) and `errors.py` (known failures). Standard library only; the original stays in `legacy/main.py`. CI runs ruff, mypy and pytest on Windows and Linux.
 
-Rejected: classes or a framework (too heavy here), pandas (large exe), a config file (three paths suit options).
+Rejected: a class hierarchy or a framework (too heavy here), pandas (large exe), a config file (three paths suit options).
 
 ## How I decided what to change
 

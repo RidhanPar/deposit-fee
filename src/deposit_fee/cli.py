@@ -17,10 +17,7 @@ from deposit_fee.fileio import RATES_FILE, RunLog, find_account_files, read_csv,
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
-    """Read the command-line options.
-
-    Example: ["--input-dir", "D:/fees/input", "--settle-seconds", "0"].
-    """
+    """Read the command-line options."""
     parser = argparse.ArgumentParser(
         prog="deposit-fee",
         description="Calculate monthly deposit fees from the daily account export.",
