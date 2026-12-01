@@ -107,6 +107,14 @@ the provided input and on the fixture folders in `tests/fixtures/`, and checks t
 output files are identical byte for byte. The other tests cover the fee rules
 and the command line.
 
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every push and pull request. It runs
+`ruff check`, `mypy --strict src` and `pytest` on Windows and Linux, with
+Python 3.10 (the oldest supported) and the latest stable Python. On Linux the
+`non_ascii` golden master case is skipped, because the original script reads
+files in the machine's default encoding. The workflow does not build the exe.
+
 ## Build the Windows exe
 
 From the repository root, with the `[dev]` extras installed:
