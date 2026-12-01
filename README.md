@@ -7,6 +7,9 @@ The output is the same as the original script's. `legacy/main.py` is that
 original, kept unchanged for comparison only. See `DESIGN.md` for what was
 kept, what changed and why.
 
+Business rules waiting for an owner decision, with their fee impact on the
+sample input, are listed in [OWNER_DECISIONS.md](OWNER_DECISIONS.md).
+
 ## Folder layout at run time
 
 ```
@@ -28,7 +31,7 @@ python -m venv .venv
 pip install -e ".[dev]"
 ```
 
-`[dev]` adds pytest and PyInstaller. Running the program needs neither.
+`[dev]` adds pytest, mypy, ruff and PyInstaller. Running the program needs none of them.
 
 ## Run
 
@@ -62,7 +65,7 @@ An option on the command line always wins over `<base>`.
 | Code | Meaning |
 |---|---|
 | 0 | Success, output written |
-| 1 | Run failed. The log says `something went wrong`, followed by the reason. No reliable output |
+| 1 | Run failed. The log says `something went wrong`, then a plain-English reason for known problems (missing input folder, missing or empty `rates.csv`), then the technical details. No reliable output |
 | 2 | Bad command-line options |
 
 The original always exited with 0, even on failure. Schedulers should now
@@ -74,7 +77,8 @@ Same format as the original: one line per message, `<date time> <message>`.
 Lines added by this version start with `WARNING: `. They flag rows the
 original handled silently: a `closed` status that is still charged, an empty
 balance, an unrecognised opening date, unreadable rows, ignored rows in
-`rates.csv`, and rows in other currencies. They do not change the output.
+`rates.csv`, rows in other currencies, and an input folder with no account
+files. They do not change the output.
 
 ### Encoding
 
@@ -87,6 +91,16 @@ account export is ever produced in UTF-8, this must change.
 ```powershell
 python -m pytest
 ```
+
+```powershell
+mypy
+```
+
+```powershell
+ruff check
+```
+
+`mypy` runs in strict mode on `src/` (set in `pyproject.toml`).
 
 `tests/test_golden_master.py` runs the original script and the new code on
 the provided input and on the fixture folders in `tests/fixtures/`, and checks the
