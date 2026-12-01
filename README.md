@@ -100,7 +100,8 @@ mypy
 ruff check
 ```
 
-`mypy` runs in strict mode on `src/` (set in `pyproject.toml`).
+`mypy` runs in strict mode on `src/` (set in `pyproject.toml`). `pytest` also runs
+the `>>>` examples in the docstrings.
 
 `tests/test_golden_master.py` runs the original script and the new code on
 the provided input and on the fixture folders in `tests/fixtures/`, and checks the

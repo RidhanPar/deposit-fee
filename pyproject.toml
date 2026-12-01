@@ -25,8 +25,9 @@ deposit-fee = "deposit_fee.cli:main"
 where = ["src"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "src/deposit_fee"]
 pythonpath = ["src", "tests"]
+addopts = "--doctest-modules"  # also runs the >>> examples in the docstrings
 
 [tool.mypy]
 strict = true
