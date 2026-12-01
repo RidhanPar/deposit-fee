@@ -111,9 +111,12 @@ and the command line.
 
 `.github/workflows/ci.yml` runs on every push and pull request. It runs
 `ruff check`, `mypy --strict src` and `pytest` on Windows and Linux, with
-Python 3.10 (the oldest supported) and the latest stable Python. On Linux the
-`non_ascii` golden master case is skipped, because the original script reads
-files in the machine's default encoding. The workflow does not build the exe.
+Python 3.10 (the oldest supported) and the latest stable Python. The
+`non_ascii` golden master case is skipped wherever Python's default encoding is
+not cp1252 (Linux, and Windows from Python 3.15, which defaults to UTF-8),
+because the original script reads files in that default encoding. This code
+states cp1252 explicitly, so it is not affected. The workflow does not build
+the exe.
 
 ## Build the Windows exe
 
