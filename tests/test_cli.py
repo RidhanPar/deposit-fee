@@ -78,3 +78,45 @@ def test_option_beats_environment_beats_default(tmp_path):
     assert settings.output_dir == tmp_path / "home" / "output"
     assert settings.log_file == tmp_path / "home" / "log.txt"
     assert build_settings(env={}).input_dir == Path.cwd() / "input"
+
+
+@pytest.mark.parametrize("setup, message", [
+    pytest.param("missing-folder",
+                 "Input folder not found: {input_dir}. Check the --input-dir option or the DEPOSIT_FEE_HOME setting.",
+                 id="missing-input-folder"),
+    pytest.param("missing-rates",
+                 "Fee tier table not found: {rates}. Put rates.csv in the input folder and run again.",
+                 id="missing-rates-file"),
+    pytest.param("empty-rates",
+                 "rates file is empty: rates.csv has no rows at all. Restore the fee tier table and run again.",
+                 id="empty-rates-file"),
+])
+def test_known_failures_log_a_clear_message(setup, message, tmp_path):
+    input_dir = tmp_path / "input"
+    if setup != "missing-folder":
+        shutil.copytree(REPO_ROOT / "input", input_dir)
+    if setup == "missing-rates":
+        (input_dir / "rates.csv").unlink()
+    if setup == "empty-rates":
+        (input_dir / "rates.csv").write_bytes(b"")
+
+    result = run_cli("--input-dir", str(input_dir), "--settle-seconds", "0", cwd=tmp_path)
+
+    assert result.returncode == 1
+    lines = (tmp_path / "log.txt").read_text(encoding="cp1252").splitlines()
+    first = next(i for i, line in enumerate(lines) if line.endswith(" something went wrong"))
+    assert lines[first + 1] == message.format(input_dir=input_dir, rates=input_dir / "rates.csv")
+    assert not (tmp_path / "output").exists()
+
+
+def test_no_account_files_still_succeeds_with_a_warning(tmp_path):
+    # The original wrote an empty fee file and exited 0 here. Kept; the owner decides (OWNER_DECISIONS.md).
+    (tmp_path / "input").mkdir()
+    shutil.copy(REPO_ROOT / "input" / "rates.csv", tmp_path / "input")
+
+    result = run_cli("--settle-seconds", "0", cwd=tmp_path)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    [output] = (tmp_path / "output").glob("fees_*.csv")
+    assert output.read_text(encoding="cp1252") == "account,customer,balance,rate,fee,currency\n\nTOTAL,,,,0,EUR\n"
+    assert "WARNING: no account files found in " in (tmp_path / "log.txt").read_text(encoding="cp1252")

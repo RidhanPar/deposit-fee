@@ -15,6 +15,7 @@ from datetime import datetime
 from pathlib import Path
 
 from deposit_fee.calculation import OutputRow
+from deposit_fee.errors import DepositFeeError
 
 ENCODING = "cp1252"
 RATES_FILE = "rates.csv"
@@ -27,10 +28,29 @@ def read_csv(path: Path) -> list[list[str]]:
         return list(csv.reader(f))
 
 
+def read_rates(input_dir: Path) -> list[list[str]]:
+    """Read rates.csv from the input folder. Stops the run with a clear message if it is missing."""
+    path = input_dir / RATES_FILE
+    try:
+        return read_csv(path)
+    except FileNotFoundError as error:
+        raise DepositFeeError(
+            f"Fee tier table not found: {path}. Put {RATES_FILE} in the input folder and run again."
+        ) from error
+
+
 def find_account_files(input_dir: Path) -> list[Path]:
-    """Every .csv in the input folder except rates.csv, in directory order."""
-    return [input_dir / name for name in os.listdir(input_dir)
-            if name.endswith(".csv") and name != RATES_FILE]
+    """Every .csv in the input folder except rates.csv, in directory order.
+
+    Stops the run with a clear message if the input folder does not exist.
+    """
+    try:
+        names = os.listdir(input_dir)
+    except FileNotFoundError as error:
+        raise DepositFeeError(
+            f"Input folder not found: {input_dir}. Check the --input-dir option or the DEPOSIT_FEE_HOME setting."
+        ) from error
+    return [input_dir / name for name in names if name.endswith(".csv") and name != RATES_FILE]
 
 
 def write_output(rows: Sequence[OutputRow], total: float, output_dir: Path, now: datetime,

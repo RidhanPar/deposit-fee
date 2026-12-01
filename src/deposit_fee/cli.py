@@ -12,7 +12,8 @@ from pathlib import Path
 
 from deposit_fee.calculation import FeeRun, calculate_fees, parse_tiers, total_fees
 from deposit_fee.config import DEFAULT_SETTLE_SECONDS, HOME_ENV_VAR, Settings, build_settings
-from deposit_fee.fileio import RATES_FILE, RunLog, find_account_files, read_csv, write_output
+from deposit_fee.errors import DepositFeeError
+from deposit_fee.fileio import RATES_FILE, RunLog, find_account_files, read_csv, read_rates, write_output
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
@@ -41,14 +42,17 @@ def run(settings: Settings, clock: Callable[[], datetime], log: RunLog) -> tuple
     start for "today", and again at write time for the file name, as before.
     """
     today = clock().date()
-    tiers, rejected = parse_tiers(read_csv(settings.input_dir / RATES_FILE))
+    account_files = find_account_files(settings.input_dir)  # listed before the rates, as the original did
+    tiers, rejected = parse_tiers(read_rates(settings.input_dir))
     for row in rejected:
         log.warning(f"{RATES_FILE} row {row!r} ignored, not a valid tier")
     if not tiers:
         log.warning(f"{RATES_FILE} has no valid tiers, every fee will be 0")
+    if not account_files:
+        log.warning(f"no account files found in {settings.input_dir}, the fee file will be empty")
 
     rows: list[list[str]] = []
-    for path in find_account_files(settings.input_dir):
+    for path in account_files:
         log.info("processing " + path.name)
         time.sleep(settings.settle_seconds)  # kept from the original: "let the network share settle"
         rows.extend(read_csv(path)[1:])
@@ -70,8 +74,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     log = RunLog(settings.log_file)
     try:
         result, _ = run(settings, datetime.now, log)
+    except DepositFeeError as error:
+        # Same first line as the original, then the plain-English reason, then the details.
+        log.info("something went wrong\n" + str(error) + "\n" + traceback.format_exc().rstrip())
+        return 1
     except Exception:
-        # Same first line as the original, now followed by the reason.
+        # Same first line as the original, now followed by the details.
         log.info("something went wrong\n" + traceback.format_exc().rstrip())
         return 1
     log.info("done. processed=" + str(result.processed) + " skipped=" + str(result.skipped)

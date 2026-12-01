@@ -10,6 +10,8 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import cast
 
+from deposit_fee.errors import DepositFeeError
+
 ACCOUNT_COLUMNS = 6
 DATE_FORMATS = ("%Y-%m-%d", "%d.%m.%Y")
 
@@ -76,7 +78,9 @@ def parse_tiers(rows: Sequence[Sequence[str]]) -> tuple[list[Tier], list[Sequenc
     ([(0.0, 0.0), (100000.0, 0.35)], [['abc', '1']])
     """
     if not rows:
-        raise ValueError("rates file is empty")
+        raise DepositFeeError(
+            "rates file is empty: rates.csv has no rows at all. Restore the fee tier table and run again."
+        )
     tiers: list[Tier] = []
     rejected: list[Sequence[str]] = []
     for row in rows[1:]:
